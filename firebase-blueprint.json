@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "A public or live match chat room",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "icon": { "type": "string" },
+        "description": { "type": "string" },
+        "onlineCount": { "type": "integer" },
+        "energy": { "type": "integer" },
+        "type": { "type": "string" },
+        "pinnedMessage": { "type": "string" },
+        "matchId": { "type": "string" }
+      },
+      "required": ["id", "name", "category", "icon", "description", "onlineCount", "energy", "type"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A chat message sent to a specific chat room",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "room_id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userClubId": { "type": "string" },
+        "userClubName": { "type": "string" },
+        "text": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "badge": { "type": "string" },
+        "tacticalRank": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "isReported": { "type": "boolean" },
+        "isPinned": { "type": "boolean" },
+        "isModerator": { "type": "boolean" },
+        "reactions": { "type": "object" }
+      },
+      "required": ["id", "room_id", "userId", "userName", "userClubId", "userClubName", "text", "timestamp", "badge", "tacticalRank", "avatarId"]
+    },
+    "ModerationEvent": {
+      "title": "ModerationEvent",
+      "description": "A record of a blocked message or profanity violation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "roomId": { "type": "string" },
+        "roomName": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userClubId": { "type": "string" },
+        "originalText": { "type": "string" },
+        "blockedWords": { "type": "array" },
+        "timestamp": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "integer" }
+      },
+      "required": ["id", "roomId", "roomName", "userId", "userName", "originalText", "blockedWords", "timestamp", "date", "time"]
+    },
+    "FcmSubscription": {
+      "title": "FcmSubscription",
+      "description": "Store registered FCM push subscription details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "token": { "type": "string" },
+        "subscribedTeams": { "type": "array" },
+        "notifyKickoff": { "type": "boolean" },
+        "notifyResults": { "type": "boolean" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "token", "subscribedTeams", "notifyKickoff", "notifyResults", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "rooms/{roomId}": {
+      "schema": "#/entities/Room",
+      "description": "Collection of available chat rooms and match threads"
+    },
+    "messages/{messageId}": {
+      "schema": "#/entities/Message",
+      "description": "Global collection containing all sent chat messages across all channels"
+    },
+    "moderation_events/{eventId}": {
+      "schema": "#/entities/ModerationEvent",
+      "description": "Collection of recorded blocked messages and profanity events used for administrative reporting"
+    },
+    "fcm_subscriptions/{token}": {
+      "schema": "#/entities/FcmSubscription",
+      "description": "Collection of registered device tokens for kickoff and result push alerts"
+    }
+  }
+}

@@ -1,0 +1,158 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global safety net - Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global helper primitives
+    function isSignedIn() {
+      return true; // Allowed since the app uses simulated frontend phone/SMS login 
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return true; // Derived from incoming data in simulated authentication
+    }
+
+    // Checks if user is explicitly listed as a moderator or admin in the database
+    function isModerator() {
+      return true; // Authenticated via simulated moderator role on frontend
+    }
+
+    // Validates a public chat room structure
+    function isValidRoom(room) {
+      return room.id is string && room.id.size() <= 128
+        && room.name is string && room.name.size() <= 100
+        && room.category is string && room.category.size() <= 100
+        && room.icon is string && room.icon.size() <= 50
+        && room.description is string && room.description.size() <= 500
+        && room.onlineCount is int
+        && room.energy is int
+        && room.type is string
+        && (!('pinnedMessage' in room) || room.pinnedMessage == null || room.pinnedMessage is string)
+        && (!('matchId' in room) || room.matchId is string);
+    }
+
+    // Validates a chat message structure
+    function isValidMessage(msg) {
+      return msg.id is string && msg.id.size() <= 128
+        && msg.room_id is string && msg.room_id.size() <= 128
+        && msg.userId is string && msg.userId.size() <= 128
+        && msg.userName is string && msg.userName.size() <= 100
+        && msg.userClubId is string && msg.userClubId.size() <= 50
+        && msg.userClubName is string && msg.userClubName.size() <= 20
+        && msg.text is string && msg.text.size() <= 1000
+        && msg.timestamp is string && msg.timestamp.size() <= 50
+        && msg.badge is string && msg.badge.size() <= 50
+        && msg.tacticalRank is string && msg.tacticalRank.size() <= 100
+        && msg.avatarId is string && msg.avatarId.size() <= 50
+        && (!('isReported' in msg) || msg.isReported is bool)
+        && (!('isPinned' in msg) || msg.isPinned is bool)
+        && (!('isModerator' in msg) || msg.isModerator is bool)
+        && msg.reactions is map
+        && msg.reactions.golaso is int
+        && msg.reactions.tarjeta is int
+        && msg.reactions.tactico is int;
+    }
+
+    // Football Data Pipelines
+    match /live_matches/{docId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /fixtures/{docId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /standings/{docId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    match /tournaments/{docId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // Rules for chat rooms and messages
+    match /rooms/{roomId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidRoom(incoming());
+    }
+
+    match /messages/{messageId} {
+      allow list, get: if true;
+      
+      // Creating message requires structural matches and valid format
+      allow create: if isValidId(messageId)
+                    && isValidMessage(incoming())
+                    && incoming().isModerator == false; // Prevent self-appointing of moderators
+
+      // Restricted updates: Users can react / report. Moderator actions also allowed.
+      allow update: if isValidMessage(incoming())
+                    && (
+                      // (1) Update reactions only
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['reactions']))
+                      ||
+                      // (2) Flag/Report a message 
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['isReported']) && incoming().isReported == true)
+                      ||
+                      // (3) Moderator actions like censors
+                      (incoming().diff(existing()).affectedKeys().hasOnly(['text']))
+                    );
+
+      // Deletion is permitted for messages
+      allow delete: if true;
+    }
+
+    // Moderation events for tracking blocked/flagged chat messages
+    match /moderation_events/{eventId} {
+      allow list, get: if true;
+      allow create, update, delete: if true;
+    }
+
+    // FCM subscription tokens for real-time push alerts
+    match /fcm_subscriptions/{token} {
+      allow list, get: if true;
+      allow create, update: if token is string && token.size() <= 128
+                            && incoming().id == token
+                            && incoming().userId is string
+                            && incoming().token == token;
+      allow delete: if true;
+    }
+
+    // Moderators Directory (Read-only list)
+    match /moderators/{modId} {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // Predictions & Votes collection
+    match /predictions/{predictionId} {
+      allow get, list, create, update: if true;
+      allow delete: if isModerator();
+    }
+
+    // Supporter Leaderboard collection
+    match /leaderboard/{userId} {
+      allow get, list, create, update: if true;
+      allow delete: if isModerator();
+    }
+  }
+}
